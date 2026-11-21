@@ -8,7 +8,7 @@
 
 **Tech Stack:** Swift 6, SwiftUI, Core Graphics, SwiftPM macOS app, Swift Testing.
 
-**Spec:** `docs/superpowers/specs/2026-11-15-iphone-duo-design.md`
+**Spec:** `docs/superpowers/archive/2026-11-15-iphone-duo-design.md`
 
 **Branch:** `feature/iphone-duo`, cut from `main` at the start of Task 1. Claude commits; Geoff pushes.
 

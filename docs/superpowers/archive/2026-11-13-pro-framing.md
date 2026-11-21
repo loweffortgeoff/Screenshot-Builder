@@ -77,7 +77,7 @@ Screenshot Builder v1 (merged as PR #1, `origin/main` 12b6a2e) works, but it loo
 - New: `Rendering/DeviceFrame.swift`, `Model/DeviceSpec.swift`, `Model/Theme.swift`.
 - `Sources/ScreenshotBuilder/Editor/*` — inspector sections, swatch and template pickers, filmstrip.
 - `Tests/ScreenshotBuilderTests/BuilderTests.swift`.
-- Docs: README, DECISIONS, CHANGELOG, TODO, and a plan copy in `docs/superpowers/plans/2026-11-13-pro-framing.md`.
+- Docs: README, DECISIONS, CHANGELOG, TODO, and a plan copy in `docs/superpowers/archive/2026-11-13-pro-framing.md`.
 
 ## Verification
 

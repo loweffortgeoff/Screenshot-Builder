@@ -1,6 +1,6 @@
 # Chapter 4 product pass plan
 
-Status. Approved by Geoff on 2026-11-14. Work runs on `feature/chapter-4` in `~/Developer/Screenshot-Builder-ch4`, and Claude pushes only that branch. The spec is `docs/superpowers/specs/2026-11-14-chapter-4-product-pass.md`.
+Status. Approved by Geoff on 2026-11-14. Work runs on `feature/chapter-4` in `~/Developer/Screenshot-Builder-ch4`, and Claude pushes only that branch. The spec is `docs/superpowers/archive/2026-11-14-chapter-4-product-pass-design.md`.
 
 Chapter 4 makes Screenshot Builder produce sets like Geoff's own App Store sets with fewer manual steps. Users get six starter looks, one decorative background layer, layout-placed eyebrows and accents, a Lead composition for portrait iPhone, and a clearer inspector. The rule is product value, not a score. One council round runs at the end, and then the chapter stops. The milestones, in order, are M0 judge calibration, M1 Lead, M2 decorations, M3 backdrops, M4 looks, M5 editor polish, M6 Zoom card, M7 frame defects, M8 code review, M9 council review, M10 hands-on checklist and closeout.
 
@@ -386,7 +386,7 @@ Tests alone are not sufficient verification. A milestone is verified only when i
 
 ## Close the program
 
-This is milestone M10. The batched hands-on checklist for Geoff is in `docs/superpowers/plans/2026-11-14-chapter-4-hands-on.md`.
+This is milestone M10. The batched hands-on checklist for Geoff is in `docs/superpowers/archive/2026-11-14-chapter-4-hands-on.md`.
 
 - [ ] Write one hands-on checklist for Geoff, about 20 minutes long. It covers these steps. Apply each look, undo, edit an eyebrow on the canvas, reorder and watch numbers, toggle Advanced background, hue shift with Span set, a Zoom shot, a portrait Lead shot, save and reopen a version 4 file.
 - [ ] Run the doc ritual on the branch for `TODO.md`, `DECISIONS.md`, `CHANGELOG.md`, `README.md` (knobs, workflow).

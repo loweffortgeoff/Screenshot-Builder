@@ -14,11 +14,11 @@ Read this first, then the plan and the spec. Pick up at "Next steps".
 
 ## Documents
 
-- Plan (approved 2026-11-14): `docs/superpowers/plans/2026-11-14-chapter-3-canvas-and-compositions.md`. Its status line still says "draft"; set it to Approved in milestone N.
-- Spec: `docs/superpowers/specs/2026-11-13-chapter-3-canvas-and-compositions.md` (R1–R5, H1–H6).
+- Plan (approved 2026-11-14): `docs/superpowers/archive/2026-11-14-chapter-3-canvas-and-compositions.md`. Its status line still says "draft"; set it to Approved in milestone N.
+- Spec: `docs/superpowers/archive/2026-11-13-chapter-3-canvas-and-compositions.md` (R1–R5, H1–H6).
 - Council rubric, which is also the judge prompt: `docs/superpowers/council/council-rubric.md`.
 - Council input list: `docs/superpowers/council/inputs.md`.
-- Earlier chapters: `docs/superpowers/plans/2026-11-13-pro-framing.md` and `2026-11-13-per-shot-layouts.md`.
+- Earlier chapters: `docs/superpowers/archive/2026-11-13-pro-framing.md` and `2026-11-13-per-shot-layouts.md`.
 - The global `~/.claude/CLAUDE.md` holds Geoff's working rules.
 
 ## Geoff's 8 answers (2026-11-14)

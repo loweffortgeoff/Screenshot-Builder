@@ -1,6 +1,6 @@
 # Screenshot Builder — Per-shot layouts (chapter 2)
 
-Status: complete. Approved 2026-11-13 (full-send). Final council median 7.5, below the 8.0 target; Geoff accepted 7.5 on 2026-11-13. Remaining gaps: `docs/superpowers/specs/2026-11-13-chapter-3-canvas-and-compositions.md`.
+Status: complete. Approved 2026-11-13 (full-send). Final council median 7.5, below the 8.0 target; Geoff accepted 7.5 on 2026-11-13. Remaining gaps: `docs/superpowers/archive/2026-11-13-chapter-3-canvas-and-compositions.md`.
 
 ## Context
 
