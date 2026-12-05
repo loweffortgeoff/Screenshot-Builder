@@ -41,4 +41,73 @@ enum ProjectTools {
             let args = try Args(json, allowed: ["project"])
             return try ProjectStore.summaryResult(ProjectStore.load(args.requiredPath("project")))
         })
+
+    static let addShots = Tool(
+        name: "add_shots",
+        description: "Add PNG or JPEG captures to a project, at a position or at the end. A project holds at most 10 shots.",
+        inputSchema: Schema.object([
+            "project": Schema.project,
+            "images": Schema.strings("Absolute paths of PNG or JPEG captures, in order."),
+            "at": Schema.integer("Shot number the first new shot takes. Default: after the last shot.")
+        ], required: ["project", "images"]),
+        call: { json in
+            let args = try Args(json, allowed: ["project", "images", "at"])
+            let images = try args.paths("images") ?? []
+            guard !images.isEmpty else { throw BuilderError.message("Give at least one image.") }
+            return try ProjectStore.summaryResult(ProjectStore.mutate(args.requiredPath("project")) { document in
+                guard document.shots.count + images.count <= 10 else {
+                    throw BuilderError.message("A project holds at most 10 shots. It has \(document.shots.count).")
+                }
+                let at = try args.int("at") ?? document.shots.count + 1
+                guard (1...document.shots.count + 1).contains(at) else {
+                    throw BuilderError.message("at must be 1 to \(document.shots.count + 1).")
+                }
+                document.shots.insert(contentsOf: try ProjectStore.importShots(images), at: at - 1)
+            })
+        })
+
+    static let moveShot = Tool(
+        name: "move_shot",
+        description: "Move a shot to a new position in the set.",
+        inputSchema: Schema.object(["project": Schema.project, "shot": Schema.shot, "to": Schema.integer("Its new shot number.")],
+                                   required: ["project", "shot", "to"]),
+        call: { json in
+            let args = try Args(json, allowed: ["project", "shot", "to"])
+            return try ProjectStore.summaryResult(ProjectStore.mutate(args.requiredPath("project")) { document in
+                let from = try args.shotIndex("shot", in: document)
+                let to = try args.shotIndex("to", in: document)
+                document.shots.insert(document.shots.remove(at: from), at: to)
+            })
+        })
+
+    static let removeShot = Tool(
+        name: "remove_shot",
+        description: "Remove a shot. Any Duo shot that showed it as its second screen goes back to the next shot.",
+        inputSchema: Schema.object(["project": Schema.project, "shot": Schema.shot], required: ["project", "shot"]),
+        call: { json in
+            let args = try Args(json, allowed: ["project", "shot"])
+            return try ProjectStore.summaryResult(ProjectStore.mutate(args.requiredPath("project")) { document in
+                let index = try args.shotIndex("shot", in: document)
+                guard document.shots.count > 1 else { throw BuilderError.message("A project needs at least one shot.") }
+                let removed = document.shots.remove(at: index).id
+                for i in document.shots.indices where document.shots[i].companion == removed { document.shots[i].companion = nil }
+            })
+        })
+
+    static let replaceImage = Tool(
+        name: "replace_image",
+        description: "Replace a shot's capture. Its captions and options stay.",
+        inputSchema: Schema.object(["project": Schema.project, "shot": Schema.shot,
+                                    "image": Schema.string("Absolute path of a PNG or JPEG capture.")],
+                                   required: ["project", "shot", "image"]),
+        call: { json in
+            let args = try Args(json, allowed: ["project", "shot", "image"])
+            let image = try args.requiredPath("image")
+            return try ProjectStore.summaryResult(ProjectStore.mutate(args.requiredPath("project")) { document in
+                let index = try args.shotIndex("shot", in: document)
+                let fresh = try ProjectStore.importShots([image])[0]
+                document.shots[index].imageData = fresh.imageData
+                document.shots[index].name = fresh.name
+            })
+        })
 }

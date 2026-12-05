@@ -156,4 +156,67 @@ struct MCPToolTests {
         let blocking = try #require(try F.summary(result)["shots"]?.arrayValue?.first?["blocking"]?.arrayValue)
         #expect(blocking.contains { $0.stringValue?.contains("too long") == true })
     }
+
+    // MARK: Task 3: shot list tools
+
+    private func names(_ path: String) throws -> [String] { try F.load(path).shots.map(\.name) }
+
+    @Test func addShotsInsertsAtPosition() throws {
+        let (path, dir) = try F.project(shots: 2)
+        let c = try F.png(in: dir, name: "c")
+        #expect(!(try F.call("add_shots", ["project": .string(path), "images": F.paths([c]), "at": .number(1)])).isError)
+        #expect(try names(path) == ["c", "a", "b"])
+        let d = try F.png(in: dir, name: "d")
+        #expect(!(try F.call("add_shots", ["project": .string(path), "images": F.paths([d])])).isError)
+        #expect(try names(path) == ["c", "a", "b", "d"])
+    }
+
+    @Test func addShotsPastTenFailsAndLeavesFile() throws {
+        let (path, dir) = try F.project(shots: 9)
+        let before = try F.bytes(path)
+        let x = try F.png(in: dir, name: "x")
+        #expect(try F.call("add_shots", ["project": .string(path), "images": F.paths([x, x])]).isError)
+        #expect(try F.bytes(path) == before)
+    }
+
+    @Test func moveShotReorders() throws {
+        let (path, _) = try F.project(shots: 3)
+        #expect(!(try F.call("move_shot", ["project": .string(path), "shot": .number(3), "to": .number(1)])).isError)
+        #expect(try names(path) == ["c", "a", "b"])
+    }
+
+    @Test func removeShotClearsCompanion() throws {
+        let (path, _) = try F.project(shots: 3)
+        _ = try ProjectStore.mutate(path) { document in
+            document.shots[0].arrangement = .duo
+            document.shots[0].companion = document.shots[2].id
+        }
+        #expect(!(try F.call("remove_shot", ["project": .string(path), "shot": .number(3)])).isError)
+        let document = try F.load(path)
+        #expect(document.shots.map(\.name) == ["a", "b"])
+        #expect(document.shots[0].companion == nil)
+    }
+
+    @Test func removeLastShotFails() throws {
+        let (path, _) = try F.project(shots: 1)
+        #expect(try F.call("remove_shot", ["project": .string(path), "shot": .number(1)]).isError)
+        #expect(try F.load(path).shots.count == 1)
+    }
+
+    @Test func replaceImageKeepsCaptions() throws {
+        let (path, dir) = try F.project(shots: 1)
+        _ = try ProjectStore.mutate(path) { $0.shots[0].headline = "Keep" }
+        let big = try F.png(width: 300, height: 600, in: dir, name: "big")
+        #expect(!(try F.call("replace_image", ["project": .string(path), "shot": .number(1), "image": .string(big)])).isError)
+        let shot = try F.load(path).shots[0]
+        #expect(shot.headline == "Keep")
+        #expect(shot.cgImage?.width == 300)
+    }
+
+    @Test func shotOutOfRangeFails() throws {
+        let (path, _) = try F.project(shots: 3)
+        let result = try F.call("remove_shot", ["project": .string(path), "shot": .number(4)])
+        #expect(result.isError)
+        #expect(F.text(result).contains("has 3 shots"))
+    }
 }
