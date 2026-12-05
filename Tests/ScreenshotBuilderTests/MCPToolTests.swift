@@ -284,4 +284,95 @@ struct MCPToolTests {
         #expect(result.isError)
         #expect(F.text(result).contains("headline"))
     }
+
+    // MARK: Task 5: style tools
+
+    private func style(_ path: String, _ fields: [String: JSON]) throws -> ToolResult {
+        try F.call("update_style", fields.merging(["project": .string(path)]) { a, _ in a })
+    }
+
+    @Test func updateStyleIsPartial() throws {
+        let (path, _) = try F.project(shots: 1)
+        let before = try F.load(path).style.alignment
+        #expect(!(try style(path, ["font": .string("Serif")])).isError)
+        let after = try F.load(path).style
+        #expect(after.font == .serif)
+        #expect(after.alignment == before)
+    }
+
+    @Test func themeSetsAllThreeColors() throws {
+        let (path, _) = try F.project(shots: 1)
+        let theme = Theme.all[3]
+        #expect(!(try style(path, ["theme": .string(theme.name)])).isError)
+        let s = try F.load(path).style
+        #expect(s.background == theme.background && s.foreground == theme.foreground && s.accent == theme.accent)
+    }
+
+    @Test func themeWithColorsFails() throws {
+        let (path, _) = try F.project(shots: 1)
+        let before = try F.bytes(path)
+        #expect(try style(path, ["theme": .string(Theme.all[0].name), "accent": .string("#FF0000")]).isError)
+        #expect(try F.bytes(path) == before)
+    }
+
+    @Test func badHexFails() throws {
+        let (path, _) = try F.project(shots: 1)
+        #expect(try style(path, ["accent": .string("#12345")]).isError)
+        #expect(!(try style(path, ["accent": .string("#FF8000")])).isError)
+        #expect(try F.load(path).style.accent == RGBColor(hex: 0xFF8000))
+    }
+
+    @Test func imageScaleOutOfRangeFails() throws {
+        let (path, _) = try F.project(shots: 1)
+        let before = try F.bytes(path)
+        #expect(try style(path, ["imageScale": .number(0.4)]).isError)
+        #expect(try F.bytes(path) == before)
+    }
+
+    @Test func backgroundGradient() throws {
+        let (path, _) = try F.project(shots: 1)
+        let background: JSON = .object(["kind": .string("Gradient"), "colors": .array([.string("#112233"), .string("#445566")]),
+                                        "angle": .number(45)])
+        #expect(!(try style(path, ["background": background])).isError)
+        let fill = try F.load(path).style.background
+        #expect(fill.kind == .linear)
+        #expect(fill.colors == [RGBColor(hex: 0x112233), RGBColor(hex: 0x445566)])
+        #expect(fill.angle == 45)
+    }
+
+    @Test func decorIsPartial() throws {
+        let (path, _) = try F.project(shots: 1)
+        #expect(!(try style(path, ["decor": .object(["eyebrow": .string("App name"), "appName": .string("Matte")])])).isError)
+        #expect(!(try style(path, ["decor": .object(["rule": .bool(true)])])).isError)
+        let decor = try F.load(path).style.decor
+        #expect(decor.rule)
+        #expect(decor.eyebrow == .appName)
+        #expect(decor.appName == "Matte")
+    }
+
+    @Test func applyLookMatches() throws {
+        let (path, _) = try F.project(shots: 2)
+        _ = try ProjectStore.mutate(path) { $0.shots[0].composition = .overlay }
+        #expect(!(try F.call("apply_look", ["project": .string(path), "look": .string("Editorial")])).isError)
+        let document = try F.load(path)
+        #expect(try #require(Look.all.first { $0.name == "Editorial" }).matches(document.style))
+        #expect(document.shots.allSatisfy { $0.composition == nil })
+    }
+
+    @Test func layoutMixVaryMatchesModel() throws {
+        let (path, _) = try F.project(shots: 4)
+        var expected = try F.load(path)
+        expected.varyLayouts()
+        #expect(!(try F.call("set_layout_mix", ["project": .string(path), "mode": .string("vary")])).isError)
+        #expect(try F.load(path).shots.map(\.arrangement) == expected.shots.map(\.arrangement))
+        #expect(!(try F.call("set_layout_mix", ["project": .string(path), "mode": .string("uniform")])).isError)
+        #expect(try F.load(path).shots.allSatisfy { $0.arrangement == .standard })
+    }
+
+    @Test func unknownThemeListsNames() throws {
+        let (path, _) = try F.project(shots: 1)
+        let result = try style(path, ["theme": .string("Nope")])
+        #expect(result.isError)
+        #expect(F.text(result).contains(Theme.all[0].name))
+    }
 }
