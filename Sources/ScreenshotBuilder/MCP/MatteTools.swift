@@ -5,6 +5,6 @@ import Foundation
 enum MatteTools {
     static let all: [Tool] = [
         ProjectTools.create, ProjectTools.get, ProjectTools.addShots, ProjectTools.moveShot, ProjectTools.removeShot,
-        ProjectTools.replaceImage
+        ProjectTools.replaceImage, ShotTools.update
     ]
 }

@@ -81,7 +81,7 @@ struct Shot: Codable, Equatable, Identifiable {
         if !macCropPosition.isFinite { macCropPosition = 0.5 }
     }
 
-    private static func isUsableCalloutRect(_ rect: CGRect) -> Bool {
+    static func isUsableCalloutRect(_ rect: CGRect) -> Bool {
         let tolerance: CGFloat = 1e-6
         return [rect.minX, rect.minY, rect.width, rect.height].allSatisfy(\.isFinite)
             && rect.width >= 0.01 && rect.height >= 0.01

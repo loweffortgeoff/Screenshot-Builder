@@ -219,4 +219,69 @@ struct MCPToolTests {
         #expect(result.isError)
         #expect(F.text(result).contains("has 3 shots"))
     }
+
+    // MARK: Task 4: update_shot
+
+    private func update(_ path: String, shot: Int = 1, _ fields: [String: JSON]) throws -> ToolResult {
+        try F.call("update_shot", fields.merging(["project": .string(path), "shot": .number(Double(shot))]) { a, _ in a })
+    }
+
+    @Test func updateShotIsPartial() throws {
+        let (path, _) = try F.project(shots: 1)
+        _ = try ProjectStore.mutate(path) { $0.shots[0].subtitle = "Stays" }
+        #expect(!(try update(path, ["headline": .string("New")])).isError)
+        let shot = try F.load(path).shots[0]
+        #expect(shot.headline == "New")
+        #expect(shot.subtitle == "Stays")
+    }
+
+    @Test func compositionSetFollowsSet() throws {
+        let (path, _) = try F.project(shots: 1)
+        #expect(!(try update(path, ["composition": .string("Overlay")])).isError)
+        #expect(try F.load(path).shots[0].composition == .overlay)
+        #expect(!(try update(path, ["composition": .string("set")])).isError)
+        #expect(try F.load(path).shots[0].composition == nil)
+    }
+
+    @Test func calloutRectSetsCustomRegion() throws {
+        let (path, _) = try F.project(shots: 1)
+        #expect(!(try update(path, ["calloutRect": .array([0.1, 0.1, 0.3, 0.2].map(JSON.number))])).isError)
+        let shot = try F.load(path).shots[0]
+        #expect(shot.calloutRegion == .custom)
+        #expect(shot.calloutRect == CGRect(x: 0.1, y: 0.1, width: 0.3, height: 0.2))
+    }
+
+    @Test func badCalloutRectFails() throws {
+        let (path, _) = try F.project(shots: 1)
+        let before = try F.bytes(path)
+        for rect in [[0.9, 0.1, 0.2, 0.2], [0.1, 0.1, 0.001, 0.2], [0.1, 0.2, 0.3]] {
+            #expect(try update(path, ["calloutRect": .array(rect.map(JSON.number))]).isError)
+        }
+        #expect(try F.bytes(path) == before)
+    }
+
+    @Test func macCropOutOfRangeFails() throws {
+        let (path, _) = try F.project(shots: 1)
+        let before = try F.bytes(path)
+        #expect(try update(path, ["macCropPosition": .number(1.5)]).isError)
+        #expect(try F.bytes(path) == before)
+    }
+
+    @Test func companionMustBeAnotherShot() throws {
+        let (path, _) = try F.project(shots: 2)
+        let document = try F.load(path)
+        #expect(try update(path, ["companion": .string(UUID().uuidString)]).isError)
+        #expect(try update(path, ["companion": .string(document.shots[0].id.uuidString)]).isError)
+        #expect(!(try update(path, ["arrangement": .string("Duo"), "companion": .string(document.shots[1].id.uuidString)])).isError)
+        let shot = try F.load(path).shots[0]
+        #expect(shot.companion == document.shots[1].id)
+        #expect(shot.arrangement == .duo)
+    }
+
+    @Test func unknownFieldListsValidFields() throws {
+        let (path, _) = try F.project(shots: 1)
+        let result = try update(path, ["headlne": .string("x")])
+        #expect(result.isError)
+        #expect(F.text(result).contains("headline"))
+    }
 }
