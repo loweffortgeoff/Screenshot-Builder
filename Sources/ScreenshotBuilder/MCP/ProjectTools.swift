@@ -16,6 +16,7 @@ enum ProjectTools {
         call: { json in
             let args = try Args(json, allowed: ["project", "images", "preset", "landscape", "look"])
             let path = try args.requiredPath("project")
+            guard path.hasSuffix(".shotset") else { throw BuilderError.message("project must end in .shotset, so Matte can open it.") }
             let images = try args.paths("images") ?? []
             guard (1...10).contains(images.count) else { throw BuilderError.message("Give 1 to 10 images. A project holds at most 10 shots.") }
             let preset = try args.enumValue("preset", OutputPreset.self)
@@ -108,6 +109,11 @@ enum ProjectTools {
                 let fresh = try ProjectStore.importShots([image])[0]
                 document.shots[index].imageData = fresh.imageData
                 document.shots[index].name = fresh.name
+                // As the editor does: a custom Zoom region was snapped to the old capture's rows.
+                if document.shots[index].calloutRegion == .custom {
+                    document.shots[index].calloutRegion = .auto
+                    document.shots[index].calloutRect = nil
+                }
             })
         })
 }

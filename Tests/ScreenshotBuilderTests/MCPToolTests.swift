@@ -442,4 +442,65 @@ struct MCPToolTests {
         #expect(result.isError)
         #expect(F.text(result).contains("Shot 1"))
     }
+
+    // MARK: Final review fixes
+
+    @Test func hexWithSignFails() throws {
+        let (path, _) = try F.project(shots: 1)
+        let before = try F.bytes(path)
+        #expect(try style(path, ["accent": .string("#+12345")]).isError)
+        #expect(try style(path, ["background": .object(["colors": .array([.string("#-12345")])])]).isError)
+        #expect(try F.bytes(path) == before)
+    }
+
+    @Test func replaceImageResetsCustomZoomRegion() throws {
+        let (path, dir) = try F.project(shots: 1)
+        _ = try ProjectStore.mutate(path) { document in
+            document.shots[0].calloutRegion = .custom
+            document.shots[0].calloutRect = CGRect(x: 0.1, y: 0.1, width: 0.3, height: 0.2)
+        }
+        let fresh = try F.png(width: 300, height: 600, in: dir, name: "fresh")
+        #expect(!(try F.call("replace_image", ["project": .string(path), "shot": .number(1), "image": .string(fresh)])).isError)
+        let shot = try F.load(path).shots[0]
+        #expect(shot.calloutRegion == .auto)
+        #expect(shot.calloutRect == nil)
+    }
+
+    @Test func gradientOverSolidGetsSecondStop() throws {
+        let (path, _) = try F.project(shots: 1)
+        #expect(!(try style(path, ["background": .object(["kind": .string("Solid"), "colors": .array([.string("#336699")])])])).isError)
+        #expect(!(try style(path, ["background": .object(["kind": .string("Gradient")])])).isError)
+        let fill = try F.load(path).style.background
+        #expect(fill.kind == .linear)
+        #expect(fill.colors.count == 2)
+        #expect(fill.colors[0] == RGBColor(hex: 0x336699))
+    }
+
+    @Test func createProjectNeedsShotsetExtension() throws {
+        let dir = try F.tempDir()
+        let path = dir.appendingPathComponent("set.json").path
+        let result = try F.call("create_project", ["project": .string(path), "images": F.paths([try F.png(in: dir, name: "a")])])
+        #expect(result.isError)
+        #expect(F.text(result).contains(".shotset"))
+        #expect(!FileManager.default.fileExists(atPath: path))
+    }
+
+    @Test func scriptedSessionThroughTheServer() throws {
+        let (path, _) = try F.project(shots: 2)
+        let server = MCPServer(tools: MatteTools.all)
+        func reply(_ line: String) throws -> JSON {
+            try JSONDecoder().decode(JSON.self, from: Data(try #require(server.handle(line)).utf8))
+        }
+        #expect(try reply(#"{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-11-25"}}"#)["result"] != nil)
+        #expect(server.handle(#"{"jsonrpc":"2.0","method":"notifications/initialized"}"#) == nil)
+        let names = try reply(#"{"jsonrpc":"2.0","id":2,"method":"tools/list"}"#)["result"]?["tools"]?.arrayValue?.compactMap { $0["name"]?.stringValue }
+        #expect(names?.count == 12)
+        #expect(names?.contains("get_project") == true)
+        let call = JSON.object(["jsonrpc": .string("2.0"), "id": .number(3), "method": .string("tools/call"),
+                                "params": .object(["name": .string("get_project"), "arguments": .object(["project": .string(path)])])])
+        let result = try reply(call.text())["result"]
+        #expect(result?["isError"] == nil)
+        let text = try #require(result?["content"]?.arrayValue?.first?["text"]?.stringValue)
+        #expect(try JSONDecoder().decode(JSON.self, from: Data(text.utf8))["shots"]?.arrayValue?.count == 2)
+    }
 }

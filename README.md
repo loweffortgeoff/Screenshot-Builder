@@ -22,7 +22,7 @@ It uses the installed copy, so it updates when `/Applications/Matte.app` does. A
 
 Tools: `create_project`, `get_project`, `add_shots`, `move_shot`, `remove_shot`, `replace_image`, `update_shot` (captions and per-shot options), `update_style` (set-wide style), `apply_look`, `set_layout_mix` (`vary` or `uniform`), `render_preview` (one shot, or a contact sheet of the set, as an image), and `export` (numbered PNGs in a new folder). Every change returns the project summary with each shot's blocking issues and advice.
 
-Rules: all paths are absolute; shots are numbered from 1; images are PNG or JPEG; a project holds at most 10 shots. A call that fails leaves the file unchanged. Do not edit a project that is open in Matte.
+Rules: all paths are absolute; project files end in `.shotset`; shots are numbered from 1; images are PNG or JPEG; a project holds at most 10 shots. A call that fails leaves the file unchanged. Do not edit a project that is open in Matte.
 
 ## Review harness
 

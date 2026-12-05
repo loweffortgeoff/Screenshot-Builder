@@ -122,7 +122,7 @@ enum StyleTools {
     /// `#RRGGBB` only.
     static func hexColor(_ text: String) throws -> RGBColor {
         let digits = text.hasPrefix("#") ? String(text.dropFirst()) : ""
-        guard digits.count == 6, let value = UInt32(digits, radix: 16) else {
+        guard digits.count == 6, digits.allSatisfy(\.isHexDigit), let value = UInt32(digits, radix: 16) else {
             throw BuilderError.message("\"\(text)\" is not a color. Use #RRGGBB.")
         }
         return RGBColor(hex: value)
@@ -138,6 +138,11 @@ enum StyleTools {
             fill.colors = try colors.map(hexColor)
         }
         if let angle = try args.double("angle") { fill.angle = angle }
+        if fill.kind != .solid && fill.colors.count < 2 {
+            // As the Style tab does: derive a second stop so a solid color turns into a visible gradient.
+            let base = fill.primary
+            fill.colors.append(RGBColor(base.red * 0.7, base.green * 0.7, base.blue * 0.85))
+        }
         return fill
     }
 }

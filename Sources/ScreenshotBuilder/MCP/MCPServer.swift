@@ -5,7 +5,8 @@ import Foundation
 /// `server/discover`, get "method not found", and fall back to `initialize`.
 @MainActor
 final class MCPServer {
-    static let supportedVersions = ["2025-11-25", "2025-06-18", "2025-03-26"]
+    /// 2025-03-26 is left out: it allowed JSON-RPC batches, which this server does not handle.
+    static let supportedVersions = ["2025-11-25", "2025-06-18"]
     private let tools: [Tool]
 
     init(tools: [Tool]) { self.tools = tools }

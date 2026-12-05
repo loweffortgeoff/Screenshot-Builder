@@ -33,6 +33,11 @@ struct MCPServerTests {
         #expect(r["result"]?["protocolVersion"] == .string("2025-11-25"))
     }
 
+    @Test func batchingRevisionIsNotOffered() throws {
+        let r = try reply(MCPServer(tools: []), #"{"jsonrpc":"2.0","id":9,"method":"initialize","params":{"protocolVersion":"2025-03-26"}}"#)
+        #expect(r["result"]?["protocolVersion"] == .string("2025-11-25"))
+    }
+
     @Test func notificationGetsNoReply() {
         #expect(MCPServer(tools: []).handle(#"{"jsonrpc":"2.0","method":"notifications/initialized"}"#) == nil)
     }
