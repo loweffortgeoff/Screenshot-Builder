@@ -4,7 +4,6 @@
 - Nothing open. Pick the next item from the backlog with Geoff.
 
 ## Backlog
-- Local MCP: explore a local MCP server so Geoff's agents can run the app. Added by Geoff 2026-11-15; exploration only, no scope or version chosen.
 - Film grain on large gradients: both GPT judges named it in the chapter 4 calibration (2026-11-14). Outside the chapter 4 scope, and M9 was dropped, so it stays here until Geoff asks.
 - Highlight menu: typed markup that spans words (for example `*one tap*`) shows unchecked and cannot be cleared from the menu; a word both typed and stored needs two clicks. Found in code review 2026-11-13; low impact because the menu writes single-word accents.
 - Mac fit advisory: when Auto chooses Window, no advisory names that choice (only an explicit Window does). Kept quiet to avoid a warning on every Mac window set. Found in the chapter 3 review, 2026-11-14.
@@ -13,6 +12,7 @@
 - Outside v1: freeform editing, layers, stickers, AI copy, localization management, and direct upload. These do not serve the initial fixed-layout workflow.
 
 ## Done
+- 2026-12-05 — [x] Local MCP server: agents on Geoff's Macs can now make, edit, preview, and export screenshot sets without the window. Built on branch `matte-mcp`; see the README section "Agents (MCP)".
 - 2026-11-15 — [x] iPhone Duo merged to `main` at `ad391f9` after Geoff's hands-on trial; the branch is removed.
 - 2026-11-15 — [x] iPad acceptance (Geoff): accepted from iPad Pro 13-inch (M5) simulator captures on iOS 27.2 (MacBook Pro), not a real iPad Pro. Five portrait Muzzletoff screens at 2064 × 2752, rendered as an iPad 13-inch set in the default style and in Calm through the `SampleRenderTests` harness (same renderer as Export; the harness skips the blocking-warning check). Landscape iPad was not part of the check. Evidence: `Dev Workstation/Visual Verification/screenshot builder/2026-11-15-r64-ipad/`.
 - 2026-11-15 — [x] Style tab scroll (spec R6.4): Geoff accepts the scroll. Measured at 1440 × 920; see DECISIONS.

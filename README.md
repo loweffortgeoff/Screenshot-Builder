@@ -10,6 +10,20 @@ Requires macOS 14 or later and Xcode command line tools. Run `./scripts/build-ap
 
 Chapters 1 to 4 are merged to `main` (chapter 4 on 2026-11-14, `69a6012`). Chapter 4 (starter looks and a product pass) has no council score by Geoff's call; he accepted it from the hands-on checklist `docs/superpowers/archive/2026-11-14-chapter-4-hands-on.md`. Its last two open calls closed on 2026-11-15: the Style tab keeps its scroll, and iPad output is accepted from iPad Pro simulator captures. The iPhone Duo device merged on 2026-11-15 (`ad391f9`). An ad-hoc UI council (Opus, Sonnet, Fable) scored the app 3.8 at v1 and 7.5 after chapters 1 and 2 (accepted by Geoff on 2026-11-13). Chapter 3 scored medians of 7.3, 7.4, and 7.4 over three rounds; results are in `docs/superpowers/council/chapter-3-results.md`. Completed plans and specs are in `docs/superpowers/archive/`.
 
+## Agents (MCP)
+
+Matte has a local MCP server for agents. It runs headless from the app binary and edits `.shotset` files on disk; it does not drive an open Matte window. Add it to Claude Code once per Mac:
+
+```bash
+claude mcp add --scope user matte -- /Applications/Matte.app/Contents/MacOS/ScreenshotBuilder --mcp
+```
+
+It uses the installed copy, so it updates when `/Applications/Matte.app` does. A dev session can point at `build/Matte.app` instead. The server speaks MCP over stdio with the `initialize` handshake (protocol 2025-11-25).
+
+Tools: `create_project`, `get_project`, `add_shots`, `move_shot`, `remove_shot`, `replace_image`, `update_shot` (captions and per-shot options), `update_style` (set-wide style), `apply_look`, `set_layout_mix` (`vary` or `uniform`), `render_preview` (one shot, or a contact sheet of the set, as an image), and `export` (numbered PNGs in a new folder). Every change returns the project summary with each shot's blocking issues and advice.
+
+Rules: all paths are absolute; project files end in `.shotset`; shots are numbered from 1; images are PNG or JPEG; a project holds at most 10 shots. A call that fails leaves the file unchanged. Do not edit a project that is open in Matte.
+
 ## Review harness
 
 `SB_SAMPLES=<folder of 01.png…> SB_OUT=<folder> swift test --filter SampleRenderTests` renders a sample set, a contact sheet, and a project file. `SB_PROJECT=<file.shotset>` renders a saved project as it is, in place of `SB_SAMPLES`. Optional: `SB_REGION`, `SB_MARKER`, `SB_LENS` (Zoom options, applied to every shot, by raw value such as `Top`, `Outline`, `Line`), `SB_THEME`, `SB_LAYOUT`, `SB_PRESET`, `SB_FINISH`, `SB_FRAME` (`windowOnly` for the bare Mac window), `SB_MACFIT` (`auto`, `fill`, `window`) and `SB_CROP` (0 to 1, which part of a cropped Mac capture shows; both applied to every shot), `SB_SPAN=1`, `SB_LANDSCAPE=1`, `SB_ALIGN`, `SB_FONT`, `SB_ARRANGE` (`vary` runs Vary layouts, compositions included, or an arrangement name), `SB_COMPOSITION` (`sideBySide`, `bigNumber`, `overlay`, `textOnly`, or a raw value, set for the whole set), `SB_CAPTIONS` (a file of `headline|subtitle` lines), `SB_BADGES` (for example `1:New,3:Insights`), `SB_STAT` (the Big number stat, for example `1:2×,3:10k`, or one value for every shot). Decorations, which also apply to `SB_PROJECT`: `SB_EYEBROW` (`appName`, `section`, `numbered`, or `off`), `SB_APPNAME`, `SB_SECTIONS` (for example `1:Your list,3:Spending`), `SB_RULE=1`, `SB_SHAPES=1`, `SB_MONO=1`; backdrops: `SB_BACKDROP` (`orb`, `bokeh`, `arcs`, `rays`, `none`), `SB_HUESHIFT=1`; `SB_LOOK` (a starter look by name, applied before the decoration and backdrop knobs). `scripts/capture-window.sh <project> <png> [app arguments]` opens a project in the built app and captures its window (needs Screen Recording permission); `-SBInspectorTab Caption` (or `Style`, `Device`) and `-SBCanvasMode set` open that view without clicks. `scripts/compare-renders.sh <revA> <revB>` renders the chapter 2 slot projects at two revisions (`.` is this checkout) and compares every export pixel by pixel.
