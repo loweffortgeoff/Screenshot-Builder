@@ -134,7 +134,8 @@ struct SampleRenderTests {
             tiles.append(try ShotRenderer.render(shot: shot, style: document.style, maxDimension: 900, position: position, captionBand: band,
                                                   companion: ShotRenderer.companion(for: shot, in: document.shots)))
         }
-        try contactSheet(tiles).write(to: out.appendingPathComponent("set.png"))
+        try #require(try ContactSheet.make(tiles).representation(using: .png, properties: [:]))
+            .write(to: out.appendingPathComponent("set.png"))
         try JSONEncoder().encode(document).write(to: out.appendingPathComponent("Sample.shotset"))
     }
 
@@ -162,23 +163,5 @@ struct SampleRenderTests {
         let image = try #require(cg.makeImage())
         let png = try #require(NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:]))
         try png.write(to: out)
-    }
-
-    /// Lays the set out side by side, as the App Store shows it.
-    private func contactSheet(_ tiles: [NSBitmapImageRep]) throws -> Data {
-        let gap = 24
-        let width = tiles.reduce(gap) { $0 + $1.pixelsWide + gap }
-        let height = (tiles.map(\.pixelsHigh).max() ?? 0) + gap * 2
-        let context = try #require(CGContext(data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: 0,
-            space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue))
-        context.setFillColor(CGColor(gray: 0.5, alpha: 1))
-        context.fill(CGRect(x: 0, y: 0, width: width, height: height))
-        var x = gap
-        for tile in tiles {
-            context.draw(try #require(tile.cgImage), in: CGRect(x: x, y: gap, width: tile.pixelsWide, height: tile.pixelsHigh))
-            x += tile.pixelsWide + gap
-        }
-        let sheet = NSBitmapImageRep(cgImage: try #require(context.makeImage()))
-        return try #require(sheet.representation(using: .png, properties: [:]))
     }
 }

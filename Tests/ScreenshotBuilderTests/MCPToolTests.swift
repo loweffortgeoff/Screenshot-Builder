@@ -375,4 +375,71 @@ struct MCPToolTests {
         #expect(result.isError)
         #expect(F.text(result).contains(Theme.all[0].name))
     }
+
+    // MARK: Task 6: preview and export
+
+    private func image(_ result: ToolResult) throws -> CGImage {
+        let png = try #require(result.content.compactMap { if case .image(let d) = $0 { d } else { nil } }.first)
+        let source = try #require(CGImageSourceCreateWithData(png as CFData, nil))
+        return try #require(CGImageSourceCreateImageAtIndex(source, 0, nil))
+    }
+
+    private func rgba(_ image: CGImage) throws -> Data {
+        let context = try #require(CGContext(data: nil, width: image.width, height: image.height, bitsPerComponent: 8,
+            bytesPerRow: image.width * 4, space: CGColorSpace(name: CGColorSpace.sRGB)!,
+            bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+        context.draw(image, in: CGRect(x: 0, y: 0, width: image.width, height: image.height))
+        return Data(bytes: try #require(context.data), count: image.width * image.height * 4)
+    }
+
+    @Test func previewShotRespectsMaxDimension() throws {
+        let (path, _) = try F.project(shots: 1)
+        let result = try F.call("render_preview", ["project": .string(path), "shot": .number(1), "maxDimension": .number(600)])
+        #expect(!result.isError, "\(F.text(result))")
+        let picture = try image(result)
+        #expect(max(picture.width, picture.height) == 600)
+    }
+
+    @Test func previewMatchesExport() throws {
+        let (path, dir) = try F.project(shots: 1)
+        let preview = try image(try F.call("render_preview", ["project": .string(path), "shot": .number(1), "maxDimension": .number(2868)]))
+        let out = dir.appendingPathComponent("out", isDirectory: true)
+        try FileManager.default.createDirectory(at: out, withIntermediateDirectories: false)
+        let export = try F.call("export", ["project": .string(path), "folder": .string(out.path)])
+        #expect(!export.isError, "\(F.text(export))")
+        let folder = try #require(try F.summary(export)["folder"]?.stringValue)
+        let source = try #require(CGImageSourceCreateWithURL(URL(fileURLWithPath: folder).appendingPathComponent("01.png") as CFURL, nil))
+        let exported = try #require(CGImageSourceCreateImageAtIndex(source, 0, nil))
+        #expect(preview.width == exported.width && preview.height == exported.height)
+        #expect(try rgba(preview) == rgba(exported))
+    }
+
+    @Test func tenShotContactSheetStaysWithinDefault() throws {
+        let (path, _) = try F.project(shots: 10)
+        let result = try F.call("render_preview", ["project": .string(path)])
+        #expect(!result.isError, "\(F.text(result))")
+        let sheet = try image(result)
+        #expect(max(sheet.width, sheet.height) <= 2000)
+        #expect(sheet.width > sheet.height)
+    }
+
+    @Test func exportWritesNumberedFiles() throws {
+        let (path, dir) = try F.project(shots: 3)
+        let result = try F.call("export", ["project": .string(path), "folder": .string(dir.path)])
+        #expect(!result.isError, "\(F.text(result))")
+        let summary = try F.summary(result)
+        #expect(summary["files"] == .array(["01.png", "02.png", "03.png"].map(JSON.string)))
+        let folder = try #require(summary["folder"]?.stringValue)
+        for name in ["01.png", "02.png", "03.png"] {
+            #expect(FileManager.default.fileExists(atPath: URL(fileURLWithPath: folder).appendingPathComponent(name).path))
+        }
+    }
+
+    @Test func exportBlockedReportsIssue() throws {
+        let (path, dir) = try F.project(shots: 1)
+        _ = try ProjectStore.mutate(path) { $0.shots[0].headline = Self.longHeadline }
+        let result = try F.call("export", ["project": .string(path), "folder": .string(dir.path)])
+        #expect(result.isError)
+        #expect(F.text(result).contains("Shot 1"))
+    }
 }
