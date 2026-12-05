@@ -1,0 +1,159 @@
+import Testing
+import AppKit
+@testable import ScreenshotBuilder
+
+/// Helpers for MCP tool tests. Every file lives in a fresh temporary folder.
+@MainActor
+enum MCPFixture {
+    static func tempDir() throws -> URL {
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent("matte-mcp-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        return dir
+    }
+
+    static func bitmap(width: Int, height: Int) throws -> NSBitmapImageRep {
+        let context = try #require(CGContext(data: nil, width: width, height: height, bitsPerComponent: 8,
+            bytesPerRow: 0, space: CGColorSpace(name: CGColorSpace.sRGB)!,
+            bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue))
+        context.setFillColor(CGColor(red: 1, green: 0, blue: 0, alpha: 1))
+        context.fill(CGRect(x: 0, y: height / 2, width: width, height: height / 2))
+        context.setFillColor(CGColor(red: 0, green: 0, blue: 1, alpha: 1))
+        context.fill(CGRect(x: 0, y: 0, width: width, height: height / 2))
+        return NSBitmapImageRep(cgImage: try #require(context.makeImage()))
+    }
+
+    /// Writes a PNG and returns its absolute path.
+    static func png(width: Int = 200, height: Int = 400, in dir: URL, name: String) throws -> String {
+        let url = dir.appendingPathComponent("\(name).png")
+        try #require(try bitmap(width: width, height: height).representation(using: .png, properties: [:])).write(to: url)
+        return url.path
+    }
+
+    static func call(_ tool: String, _ args: [String: JSON]) throws -> ToolResult {
+        let found = try #require(MatteTools.all.first { $0.name == tool })
+        do { return try found.call(.object(args)) } catch {
+            return ToolResult(content: [.text(error.localizedDescription)], isError: true)
+        }
+    }
+
+    static func text(_ result: ToolResult) -> String {
+        result.content.compactMap { if case .text(let t) = $0 { t } else { nil } }.joined(separator: "\n")
+    }
+
+    static func summary(_ result: ToolResult) throws -> JSON {
+        try JSONDecoder().decode(JSON.self, from: Data(text(result).utf8))
+    }
+
+    static func paths(_ values: [String]) -> JSON { .array(values.map(JSON.string)) }
+
+    /// A new project of `count` 200 × 400 shots named a, b, c, … Returns the project path and folder.
+    static func project(shots count: Int) throws -> (path: String, dir: URL) {
+        let dir = try tempDir()
+        let names = (0..<count).map { String(UnicodeScalar(UInt8(97 + $0))) }
+        let images = try names.map { try png(in: dir, name: $0) }
+        let path = dir.appendingPathComponent("p.shotset").path
+        let result = try call("create_project", ["project": .string(path), "images": paths(images)])
+        #expect(!result.isError, "\(text(result))")
+        return (path, dir)
+    }
+
+    static func bytes(_ path: String) throws -> Data { try Data(contentsOf: URL(fileURLWithPath: path)) }
+    static func load(_ path: String) throws -> ShotDocument { try ShotDocument.decode(bytes(path)) }
+}
+
+@MainActor
+struct MCPToolTests {
+    typealias F = MCPFixture
+    static let longHeadline = String(repeating: "Long caption with many words. ", count: 50)
+
+    // MARK: Task 2: create_project, get_project
+
+    @Test func createProjectWritesDecodableFile() throws {
+        let dir = try F.tempDir()
+        let images = [try F.png(in: dir, name: "a"), try F.png(in: dir, name: "b")]
+        let path = dir.appendingPathComponent("p.shotset").path
+        let result = try F.call("create_project", ["project": .string(path), "images": F.paths(images), "preset": .string("phone65")])
+        #expect(!result.isError, "\(F.text(result))")
+        let document = try F.load(path)
+        #expect(document.shots.count == 2)
+        #expect(document.style.preset == .phone65)
+        let first = try #require(try F.summary(result)["shots"]?.arrayValue?.first)
+        #expect(first["index"] == .number(1))
+        #expect(first["width"] == .number(200))
+        #expect(first["height"] == .number(400))
+    }
+
+    @Test func createProjectAppliesLook() throws {
+        let dir = try F.tempDir()
+        let path = dir.appendingPathComponent("p.shotset").path
+        let result = try F.call("create_project", ["project": .string(path), "images": F.paths([try F.png(in: dir, name: "a")]),
+                                                   "look": .string("Calm")])
+        #expect(!result.isError, "\(F.text(result))")
+        #expect(try #require(Look.all.first { $0.name == "Calm" }).matches(try F.load(path).style))
+    }
+
+    @Test func createProjectRefusesExistingFile() throws {
+        let dir = try F.tempDir()
+        let path = dir.appendingPathComponent("p.shotset").path
+        try Data("x".utf8).write(to: URL(fileURLWithPath: path))
+        let result = try F.call("create_project", ["project": .string(path), "images": F.paths([try F.png(in: dir, name: "a")])])
+        #expect(result.isError)
+        #expect(try F.bytes(path) == Data("x".utf8))
+    }
+
+    @Test func createProjectRejectsTIFF() throws {
+        let dir = try F.tempDir()
+        let tiff = dir.appendingPathComponent("a.tiff")
+        try #require(try F.bitmap(width: 200, height: 400).tiffRepresentation).write(to: tiff)
+        let path = dir.appendingPathComponent("p.shotset").path
+        let result = try F.call("create_project", ["project": .string(path), "images": F.paths([tiff.path])])
+        #expect(result.isError)
+        #expect(F.text(result).contains("PNG") && F.text(result).contains("JPEG"))
+        #expect(!FileManager.default.fileExists(atPath: path))
+    }
+
+    @Test func createProjectRejectsElevenImages() throws {
+        let dir = try F.tempDir()
+        let image = try F.png(in: dir, name: "a")
+        let path = dir.appendingPathComponent("p.shotset").path
+        let result = try F.call("create_project", ["project": .string(path), "images": F.paths(Array(repeating: image, count: 11))])
+        #expect(result.isError)
+        #expect(!FileManager.default.fileExists(atPath: path))
+    }
+
+    @Test func relativeAndTildePathsAreRejected() throws {
+        let dir = try F.tempDir()
+        let image = try F.png(in: dir, name: "a")
+        for project in ["a.shotset", "~/a.shotset"] {
+            let result = try F.call("create_project", ["project": .string(project), "images": F.paths([image])])
+            #expect(result.isError)
+            #expect(F.text(result).contains("absolute"))
+        }
+    }
+
+    @Test func badPresetListsValidValues() throws {
+        let dir = try F.tempDir()
+        let path = dir.appendingPathComponent("p.shotset").path
+        let result = try F.call("create_project", ["project": .string(path), "images": F.paths([try F.png(in: dir, name: "a")]),
+                                                   "preset": .string("phone99")])
+        #expect(result.isError)
+        #expect(F.text(result).contains("phone69"))
+    }
+
+    @Test func getProjectOnCorruptFileFails() throws {
+        let dir = try F.tempDir()
+        let path = dir.appendingPathComponent("p.shotset").path
+        try Data("{}".utf8).write(to: URL(fileURLWithPath: path))
+        let result = try F.call("get_project", ["project": .string(path)])
+        #expect(result.isError)
+        #expect(try F.bytes(path) == Data("{}".utf8))
+    }
+
+    @Test func getProjectReportsBlockingIssues() throws {
+        let (path, _) = try F.project(shots: 1)
+        _ = try ProjectStore.mutate(path) { $0.shots[0].headline = Self.longHeadline }
+        let result = try F.call("get_project", ["project": .string(path)])
+        let blocking = try #require(try F.summary(result)["shots"]?.arrayValue?.first?["blocking"]?.arrayValue)
+        #expect(blocking.contains { $0.stringValue?.contains("too long") == true })
+    }
+}
