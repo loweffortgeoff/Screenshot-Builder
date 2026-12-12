@@ -1,12 +1,17 @@
 #!/bin/zsh
 set -euo pipefail
 cd "${0:A:h}/.."
-swift build
+config="${SB_CONFIG:-debug}"
+version="${SB_VERSION:-0.1.0}"
+build_number="${SB_BUILD:-1}"
+
+swift build -c "$config"
 app_path="$PWD/build/Matte.app"
+rm -rf "$app_path"
 mkdir -p "$app_path/Contents/MacOS" "$app_path/Contents/Resources"
-cp .build/debug/ScreenshotBuilder "$app_path/Contents/MacOS/ScreenshotBuilder"
+cp ".build/$config/ScreenshotBuilder" "$app_path/Contents/MacOS/ScreenshotBuilder"
 cp Resources/Matte.icns "$app_path/Contents/Resources/Matte.icns"
-cat > "$app_path/Contents/Info.plist" <<'PLIST'
+cat > "$app_path/Contents/Info.plist" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0"><dict>
@@ -16,8 +21,8 @@ cat > "$app_path/Contents/Info.plist" <<'PLIST'
 <key>CFBundleExecutable</key><string>ScreenshotBuilder</string>
 <key>CFBundleIconFile</key><string>Matte</string>
 <key>CFBundlePackageType</key><string>APPL</string>
-<key>CFBundleShortVersionString</key><string>0.1.0</string>
-<key>CFBundleVersion</key><string>1</string>
+<key>CFBundleShortVersionString</key><string>${version}</string>
+<key>CFBundleVersion</key><string>${build_number}</string>
 <key>LSMinimumSystemVersion</key><string>14.0</string>
 <key>NSHighResolutionCapable</key><true/>
 <key>NSPrincipalClass</key><string>NSApplication</string>
