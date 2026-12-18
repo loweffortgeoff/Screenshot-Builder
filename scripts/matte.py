@@ -41,20 +41,33 @@ def build_number(value):
     return value
 
 
-def idle(app):
+def idle(app, *, preserve_servers=False):
+    """Only the installer retains whole bundles. Dev builds delete their output."""
     rows = run("/bin/ps", "-axww", "-o", "pid=,ucomm=,args=").splitlines()
     require(rows and any(row.split()[:1] == [str(os.getpid())] for row in rows), "Cannot inspect processes")
     busy = []
+    servers = []
     for row in rows:
         fields = row.split(None, 2)
         if len(fields) < 2 or not fields[1].startswith("ScreenshotBuild"):
             continue
         args = fields[2] if len(fields) == 3 else ""
         # Relative paths, aliases and truncated command lines are ambiguous.
-        path, separator, _ = args.partition("/" + BIN)
-        if not separator or not path.startswith("/") or Path(path).resolve() == app.resolve():
-            busy.append(fields[0] + (" MCP" if "--mcp" in args.split() else " GUI/unknown"))
-    require(not busy, f"{app} in use ({', '.join(busy)}). Finish requests, disconnect MCP and quit Matte.")
+        path, separator, flags = args.partition("/" + BIN)
+        known = separator and path.startswith("/") and (not flags or flags.startswith(" "))
+        if known and Path(path).resolve() != app.resolve():
+            continue
+        if preserve_servers and known and flags.split() == ["--mcp"]:
+            servers.append(fields[0])
+            continue
+        busy.append(fields[0] + (" MCP" if "--mcp" in args.split() else " GUI/unknown"))
+    hint = (
+        "Quit Matte and check any unidentified processes."
+        if preserve_servers
+        else "Close sessions using this build."
+    )
+    require(not busy, f"{app} in use ({', '.join(busy)}). {hint}")
+    return servers
 
 
 def smoke(app, expected):
@@ -216,13 +229,19 @@ def install(parent, candidate, short, build=None, publish=None, explicit=False):
             print(f"Already installed {short} ({build})")
             return
         if publish:
-            idle(live)
+            idle(live, preserve_servers=True)
             publish()
         (pending / "transaction.json").write_text(
             json.dumps(dict(previous=old, candidate=[short, build], original=original, staged=staged))
         )
         require(inode(live) == original and inode(new) == staged, "Destination or candidate changed")
-        idle(live)
+        servers = idle(live, preserve_servers=True)
+        if servers:
+            print(
+                f"Keeping Matte MCP sessions running (PIDs {', '.join(servers)}). "
+                "Existing sessions keep their version. Start a new connection for the update.",
+                flush=True,
+            )
         swapping = True
         if original:
             move(live, backup)
@@ -234,10 +253,10 @@ def install(parent, candidate, short, build=None, publish=None, explicit=False):
         if swapping and inode(pending):
             try:
                 if inode(live) == staged:
-                    idle(live)
+                    idle(live, preserve_servers=True)
                     move(live, failed)
                 if original and inode(backup) == original:
-                    idle(live)
+                    idle(live, preserve_servers=True)
                     move(backup, live)
                 require(inode(live) == original, "Destination conflict")
                 move(pending, history)

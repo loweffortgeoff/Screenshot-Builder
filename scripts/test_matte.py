@@ -4,6 +4,7 @@ import hashlib
 import json
 import os
 import plistlib
+import select
 import shutil
 import signal
 import subprocess
@@ -314,22 +315,45 @@ m.install(Path({str(self.root)!r}),Path({str(self.source)!r}),{V!r})"""
         self.assertEqual(list(self.live.iterdir()), [])
         self.assertTrue(self.new.exists())
 
-    def test_T13(self):
-        with subprocess.Popen([self.live / m.BIN, "--mcp"], stdin=subprocess.PIPE) as proc:
+    def test_T13_live_mcp(self):
+        def request(method):
+            proc.stdin.write(json.dumps(dict(jsonrpc="2.0", id=1, method=method)) + "\n")
+            proc.stdin.flush()
+            self.assertTrue(select.select([proc.stdout], [], [], 5)[0], "MCP timeout")
+            return json.loads(proc.stdout.readline())["result"]
+
+        with subprocess.Popen(
+            [self.live / m.BIN, "--mcp"], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True
+        ) as proc:
             try:
+                self.assertEqual(request("initialize")["serverInfo"]["version"], OLD)
+                self.assertEqual(m.idle(self.live, preserve_servers=True), [str(proc.pid)])
                 with self.assertRaisesRegex(RuntimeError, f"{proc.pid} MCP"):
-                    self.install()
-                with self.assertRaisesRegex(RuntimeError, "MCP"):
                     m.idle(self.live)
+                with (
+                    patch.object(m, "verify", side_effect=["100", RuntimeError("final check")]),
+                    self.assertRaisesRegex(RuntimeError, "final check"),
+                ):
+                    self.install()
+                self.unchanged()
+                self.assertEqual(request("ping"), {})
+                m.install(self.root, self.source, V, publish=lambda: None)
+                self.assertEqual(request("initialize")["serverInfo"]["version"], OLD)
+                self.assertIn("export", {tool["name"] for tool in request("tools/list")["tools"]})
+                m.smoke(self.live, V)
+                self.assertEqual(fingerprint(next(self.root.glob(".Matte-*/previous.app"))), self.before)
             finally:
                 proc.communicate(timeout=5)
-        with patch.object(
-            m, "run", return_value=f"{os.getpid()} python test\n42 ScreenshotBuilde {self.live / m.BIN}"
-        ):
-            with self.assertRaisesRegex(RuntimeError, "42 GUI"):
-                m.idle(self.live)
+            self.assertEqual(proc.returncode, 0)
+
+    def test_T13_gui_and_ambiguous(self):
+        rows = f"{os.getpid()} python test\n41 ScreenshotBuilde {self.live / m.BIN} --mcp\n"
+        for args in [str(self.live / m.BIN), "ScreenshotBuilder --mcp", f"{self.live / m.BIN} file --mcp"]:
+            with patch.object(m, "run", return_value=rows + "42 ScreenshotBuilde " + args):
+                with self.assertRaisesRegex(RuntimeError, "42 "):
+                    m.idle(self.live, preserve_servers=True)
         with patch.object(m, "run", side_effect=OSError), self.assertRaises(OSError):
-            m.idle(self.live)
+            m.idle(self.live, preserve_servers=True)
         self.unchanged()
 
     def test_T13_dev_and_late_start(self):
@@ -347,8 +371,8 @@ m.install(Path({str(self.root)!r}),Path({str(self.source)!r}),{V!r})"""
             finally:
                 proc.communicate(timeout=5)
         with (
-            patch.object(m, "idle", side_effect=[None, RuntimeError("late MCP")]),
-            self.assertRaisesRegex(RuntimeError, "late MCP"),
+            patch.object(m, "idle", side_effect=[None, RuntimeError("late GUI")]),
+            self.assertRaisesRegex(RuntimeError, "late GUI"),
         ):
             m.install(self.root, self.source, V, publish=lambda: None)
         self.unchanged()

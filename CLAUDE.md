@@ -3,7 +3,7 @@
 Read `README.md` first. Global rules are in `~/.claude/CLAUDE.md`.
 
 ## Installed copy
-- `scripts/build-app.sh` updates only `build/Matte.app`. Geoff runs `/Applications/Matte.app`. Follow README Release & Update for installed copies. Never overlay the live bundle with ditto. Disconnect Matte MCP and quit the GUI before updating.
+- `scripts/build-app.sh` updates only `build/Matte.app`. Geoff runs `/Applications/Matte.app`. Follow README Release & Update for installed copies. Never overlay the live bundle with ditto. Quit the Matte GUI before updating. Installed --mcp sessions may stay connected and keep their old version. Disconnect dev MCP before rebuilding its bundle.
 
 ## Live window captures
 - `scripts/capture-window.sh` fails from a Claude Code shell with "could not create image from window": the shell has no Screen Recording permission (MacBook Pro, 2026-11-15; not checked on the Mac mini).

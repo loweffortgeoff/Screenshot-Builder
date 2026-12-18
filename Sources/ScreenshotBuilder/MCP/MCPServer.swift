@@ -8,6 +8,8 @@ final class MCPServer {
     /// 2025-03-26 is left out: it allowed JSON-RPC batches, which this server does not handle.
     static let supportedVersions = ["2025-11-25", "2025-06-18"]
     private let tools: [Tool]
+    // The installer can replace Matte.app while this stdio session is alive.
+    private let appVersion = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "dev"
 
     init(tools: [Tool]) { self.tools = tools }
 
@@ -26,7 +28,7 @@ final class MCPServer {
             return Self.result(id: id, .object([
                 "protocolVersion": .string(version),
                 "capabilities": .object(["tools": .object([:])]),
-                "serverInfo": .object(["name": .string("matte"), "version": .string(Self.appVersion)])
+                "serverInfo": .object(["name": .string("matte"), "version": .string(appVersion)])
             ]))
         case "ping":
             return Self.result(id: id, .object([:]))
@@ -56,10 +58,6 @@ final class MCPServer {
             FileHandle.standardOutput.write(Data((reply + "\n").utf8))
         }
         exit(0)
-    }
-
-    private static var appVersion: String {
-        Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "dev"
     }
 
     private static func encode(_ result: ToolResult) -> JSON {
