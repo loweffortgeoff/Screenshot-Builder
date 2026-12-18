@@ -5,8 +5,13 @@ config="${SB_CONFIG:-debug}"
 version="${SB_VERSION:-0.1.0}"
 build_number="${SB_BUILD:-1}"
 
-swift build -c "$config"
 app_path="$PWD/build/Matte.app"
+check_build() {
+  /usr/bin/python3 -I scripts/matte.py guard "$version" "$build_number" "$app_path"
+}
+check_build
+swift build -c "$config"
+check_build
 rm -rf "$app_path"
 mkdir -p "$app_path/Contents/MacOS" "$app_path/Contents/Resources"
 cp ".build/$config/ScreenshotBuilder" "$app_path/Contents/MacOS/ScreenshotBuilder"

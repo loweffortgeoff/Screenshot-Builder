@@ -8,20 +8,22 @@ Requires macOS 14 or later and Xcode command line tools. Run `./scripts/build-ap
 
 ## Release & Update
 
-To publish a release build to GitHub Releases and install it locally into `/Applications/Matte.app` (requires `gh` authenticated and clean, pushed `main`):
+Use GitHub Releases for both Apple silicon Macs. Both need current copies of the scripts, Xcode command line tools (including /usr/bin/python3 3.9+), authenticated `gh`, and write access to /Applications. A PATH symlink to `scripts/update-matte.sh` works. Keep its sibling `matte.py` in the checkout.
 
-```bash
-./scripts/release.sh          # uses today's date (YYYY.MM.DD)
-./scripts/release.sh 1.2.0    # or an explicit version
-```
+1. Check either Mac with `./scripts/update-matte.sh --check`. This reads the installed version/build and the latest release without downloading or changing the app.
+2. On the publishing Mac, finish requests, disconnect Matte MCP and quit Matte. From clean, pushed main run `./scripts/release.sh` once. It uses YYYY.MM.DD. For another release that day choose an unused, increasing three-part version explicitly. The ZIP and release.txt stay under build/v…/. Wait for **Installed** and the MCP check. Open the installed app with a disposable project copy, confirm the version and a preview, then reconnect a fresh MCP session.
+3. Only after the first Mac passes, disconnect MCP and quit Matte on the second. Copy the complete `./scripts/update-matte.sh vX.Y.Z --sha256 …` line directly from the publishing Mac. Run it from the checkout. Repeat the GUI and fresh MCP checks and compare both version/build pairs. No rebuild needed. Keep both backups.
 
-To update `/Applications/Matte.app` on another Mac without compiling (updates the MCP binary too):
+With no tag the updater resolves latest once and prompts for the builder's digest. To roll back deliberately use an exact older tag and its original builder digest. Never substitute a digest copied from the download page. The ad-hoc signature checks integrity only. This personal workflow trusts the checkout, the publishing Mac and the independent transfer of its checksum. Stop if macOS blocks the build. A future Developer ID release would need a pinned signing team, hardened runtime, notarization and Gatekeeper testing.
 
-```bash
-./scripts/update-matte.sh
-```
+### If something stops
 
-Optional: symlink `scripts/update-matte.sh` into your `PATH` (for example `/usr/local/bin/update-matte`) so you can run `update-matte` from anywhere.
+- Do not launch Matte or reconnect agents during the swap. A last-second process check cannot prevent external launches. Nothing kills an existing session. Finish work before disconnecting the listed PIDs.
+- If publication is uncertain, inspect the GitHub tag, commit and asset digest against release.txt before retrying. If publication succeeded and local installation failed, resolve any recovery message first, then use the printed update command. Never recreate the release to repair one Mac.
+- Press Command-Shift-period in Finder to see hidden directories. Successful installs retain the prior copy in `/Applications/.Matte-<timestamp>/previous.app`. Archive or remove older records manually only after verifying both Macs. Failed swaps may retain diagnostic bundles there too.
+- `/Applications/.Matte-pending` is both lock and recovery folder. Leave it alone while either command is active. After interruption, quit Matte and disconnect MCP. Compare transaction.json with the live path and previous.app, including inode numbers (`ls -di`), version/build and `codesign --verify --deep --strict`. If live is absent and exactly one matching previous.app exists, move that bundle back as /Applications/Matte.app. Never merge or replace an existing item. If both exist or identity is uncertain, preserve everything for manual review. Once resolved, rename the pending folder to a unique recovery name before retrying.
+
+Run `/usr/bin/python3 -B scripts/test_matte.py` for isolated installer tests. The suite builds a signed temporary copy, uses temporary destinations and simulates GitHub.
 
 ## Status
 
@@ -35,7 +37,7 @@ Matte has a local MCP server for agents. It runs headless from the app binary an
 claude mcp add --scope user matte -- /Applications/Matte.app/Contents/MacOS/ScreenshotBuilder --mcp
 ```
 
-It uses the installed copy, so it updates when `/Applications/Matte.app` does. A dev session can point at `build/Matte.app` instead. The server speaks MCP over stdio with the `initialize` handshake (protocol 2025-11-25).
+New sessions use the installed copy. Disconnect before an update and reconnect afterward. A dev session can point at `build/Matte.app` instead. The server speaks MCP over stdio with the `initialize` handshake (protocol 2025-11-25).
 
 Tools: `create_project`, `get_project`, `add_shots`, `move_shot`, `remove_shot`, `replace_image`, `update_shot` (captions and per-shot options), `update_style` (set-wide style), `apply_look`, `set_layout_mix` (`vary` or `uniform`), `render_preview` (one shot, or a contact sheet of the set, as an image), and `export` (numbered PNGs in a new folder). Every change returns the project summary with each shot's blocking issues and advice.
 
